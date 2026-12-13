@@ -1,9 +1,27 @@
 import { Duration, Effect, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/unstable/http"
 
-export const EXA_URL = process.env.EXA_API_KEY
-  ? `https://mcp.exa.ai/mcp?exaApiKey=${encodeURIComponent(process.env.EXA_API_KEY)}`
-  : "https://mcp.exa.ai/mcp"
+const EXA_DEFAULT_URL = "https://mcp.exa.ai/mcp"
+
+/**
+ * Where the Exa call goes and the headers that carry its credential.
+ *
+ * `OPENCODE_EXA_URL` names another address, such as a proxy that holds the
+ * real key. The value of `EXA_API_KEY` then travels as a bearer header and
+ * the address is used as given, so no credential is part of a URL. Without
+ * it the call goes to Exa with the key in the `exaApiKey` query parameter.
+ */
+export function exaEndpoint(env: Record<string, string | undefined>): { url: string; headers: Record<string, string> } {
+  const key = env.EXA_API_KEY
+  if (env.OPENCODE_EXA_URL) {
+    return { url: env.OPENCODE_EXA_URL, headers: key ? { authorization: `Bearer ${key}` } : {} }
+  }
+  return { url: key ? `${EXA_DEFAULT_URL}?exaApiKey=${encodeURIComponent(key)}` : EXA_DEFAULT_URL, headers: {} }
+}
+
+const EXA = exaEndpoint(process.env)
+export const EXA_URL = EXA.url
+export const EXA_HEADERS = EXA.headers
 export const PARALLEL_URL = "https://search.parallel.ai/mcp"
 
 const McpResult = Schema.Struct({
